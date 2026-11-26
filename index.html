@@ -1,0 +1,323 @@
+
+  <!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PCM · Bitácora Diaria de Control y Calidad (REG-OP-01)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    @media print { .no-print { display: none !important; } body { background: #fff !important; } }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+  <div id="app" class="max-w-5xl mx-auto p-4 sm:p-6 space-y-6">
+    <header class="bg-sky-900 text-white rounded-2xl p-5 sm:p-6 shadow-md">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <p class="text-xs uppercase tracking-widest text-sky-200 font-semibold">PCM · Pan con Madre · Formato REG-OP-01 (Rev. 03)</p>
+          <h1 class="text-xl sm:text-2xl font-bold mt-1">Bitácora Diaria de Control y Calidad</h1>
+          <p class="text-sm text-sky-100 mt-1">Registro persistente por fecha en el navegador (Matutino / Vespertino)</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 no-print">
+          <button id="btnNuevoDia" type="button" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm px-3.5 py-2 rounded-xl">+ Nuevo Día</button>
+          <button id="btnCopiarNotion" type="button" class="bg-sky-700 hover:bg-sky-600 text-white font-semibold text-sm px-3.5 py-2 rounded-xl border border-sky-500">Copiar Notion MD</button>
+          <button id="btnExportarJson" type="button" class="bg-sky-800 hover:bg-sky-700 text-sky-100 font-medium text-sm px-3.5 py-2 rounded-xl border border-sky-600">Respaldo JSON</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-5 pt-5 border-t border-sky-800">
+        <div>
+          <label for="fechaBitacora" class="block text-xs text-sky-200 mb-1">Fecha de registro</label>
+          <input id="fechaBitacora" type="date" class="w-full rounded-xl bg-sky-950/80 border border-sky-700 px-3 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="respMat" class="block text-xs text-sky-200 mb-1">Resp. Turno Matutino</label>
+          <input id="respMat" type="text" placeholder="Nombre o encargado" class="w-full rounded-xl bg-sky-950/80 border border-sky-700 px-3 py-2 text-sm text-white placeholder-sky-400" />
+        </div>
+        <div>
+          <label for="respVesp" class="block text-xs text-sky-200 mb-1">Resp. Turno Vespertino</label>
+          <input id="respVesp" type="text" placeholder="Nombre o encargado" class="w-full rounded-xl bg-sky-950/80 border border-sky-700 px-3 py-2 text-sm text-white placeholder-sky-400" />
+        </div>
+        <div>
+          <label for="historialSelect" class="block text-xs text-sky-200 mb-1">Fechas guardadas</label>
+          <select id="historialSelect" class="w-full rounded-xl bg-sky-950/80 border border-sky-700 px-3 py-2 text-sm text-white">
+            <option value="">Selecciona una fecha...</option>
+          </select>
+        </div>
+      </div>
+    </header>
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <p class="text-xs font-semibold uppercase text-slate-500">Cumplimiento Matutino</p>
+        <p id="kpiMat" class="text-2xl font-bold text-sky-900 mt-1">0%</p>
+        <p id="kpiMatDetalle" class="text-xs text-slate-500 mt-0.5">0 de 0 aplicables</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <p class="text-xs font-semibold uppercase text-slate-500">Cumplimiento Vespertino</p>
+        <p id="kpiVesp" class="text-2xl font-bold text-sky-900 mt-1">0%</p>
+        <p id="kpiVespDetalle" class="text-xs text-slate-500 mt-0.5">0 de 0 aplicables</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <p class="text-xs font-semibold uppercase text-slate-500">Incidencias Registradas</p>
+        <p id="kpiIncidencias" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+        <p id="estadoGuardado" class="text-xs text-emerald-700 mt-0.5">Guardado automático activo</p>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">I. Verificación Operativa (MAT / VESP)</h2>
+          <p class="text-xs text-slate-500">Selecciona estado por turno: Cumple (✓), Falla (✱) o N/A (—)</p>
+        </div>
+        <span class="text-xs bg-slate-100 text-slate-600 px-3 py-1 rounded-full font-medium">Persistencia local por fecha</span>
+      </div>
+      <div id="contenedorChecklist" class="space-y-6"></div>
+    </section>
+
+    <section class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">II. Incidencias, Pedidos y Mejora Continua</h2>
+          <p class="text-xs text-slate-500">Registra hallazgos, faltantes de insumo, causa raíz y seguimiento</p>
+        </div>
+        <button id="btnAgregarIncidencia" type="button" class="no-print bg-sky-900 hover:bg-sky-800 text-white text-sm font-semibold px-3.5 py-2 rounded-xl">+ Agregar incidencia</button>
+      </div>
+      <div id="contenedorIncidencias" class="space-y-3"></div>
+    </section>
+
+    <section class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900">Resumen Markdown (Notion)</h2>
+        <span id="copiadoAviso" class="text-xs font-semibold text-emerald-600 hidden">¡Copiado al portapapeles!</span>
+      </div>
+      <pre id="salidaMarkdown" class="bg-slate-900 text-slate-100 text-xs p-4 rounded-xl overflow-x-auto whitespace-pre-wrap"></pre>
+    </section>
+  </div>
+ <script>
+    const STORAGE_KEY = "pcm_bitacora_historial_v3";
+    const LEGACY_KEYS = ["pcm_bitacora_historial_v2", "pcm_bitacora_historial_v1", "pcm_bitacora_actual"];
+
+    const SECCIONES = [
+      {
+        titulo: "1. Apertura y arranque de servicio",
+        items: [
+          { id: "ap_mostradores", texto: "Mostradores llenos y stock inicial completo (Meta: 8:00 hrs)" },
+          { id: "ap_puntualidad", texto: "Horario de apertura y puntualidad de servicio (Meta: 8:30 hrs)" },
+          { id: "ap_servicios", texto: "Servicios básicos activos (luz, gas, agua, terminal)" },
+          { id: "ap_limpieza_salon", texto: "Áreas de servicio y salón limpias y presentables" }
+        ]
+      },
+      {
+        titulo: "2. Operación y atención en turno",
+        items: [
+          { id: "op_imagen", texto: "Mostrador limpio, surtido e imagen del producto" },
+          { id: "op_patio", texto: "Patio, mesas y floreros limpios" },
+          { id: "op_orden", texto: "Orden y limpieza general en área de servicio" },
+          { id: "op_redes", texto: "Pedidos, monitoreo y seguimiento oportuno vía redes" },
+          { id: "op_clientes", texto: "Atención en piso y registro de quejas o sugerencias de clientes" }
+        ]
+      },
+      {
+        titulo: "3. Cambio de turno y cierre",
+        items: [
+          { id: "ci_entrega", texto: "Cambio de turno y entrega clara de pendientes operativos" },
+          { id: "ci_pedidos", texto: "Pedidos realizados y no realizados (indicar cantidad y motivo)" },
+          { id: "ci_cierre", texto: "Opiniones, críticas del día y cierre puntual de jornada" }
+        ]
+      }
+    ];
+
+    function hoyISO() {
+      const d = new Date();
+      const offset = d.getTimezoneOffset();
+      return new Date(d.getTime() - offset * 60000).toISOString().split("T")[0];
+    }
+
+    function crearRegistroVacio(fecha) {
+      const checks = {};
+      SECCIONES.forEach((sec) => sec.items.forEach((it) => { checks[it.id] = { mat: "NA", vesp: "NA", nota: "" }; }));
+      return { fecha, respMat: "", respVesp: "", checks, incidencias: [] };
+    }
+
+    function migrarSiEsNecesario() {
+      let historial = {};
+      try { historial = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch { historial = {}; }
+      if (Object.keys(historial).length === 0) {
+        LEGACY_KEYS.forEach((k) => {
+          try {
+            const p = JSON.parse(localStorage.getItem(k) || "null");
+            if (p && typeof p === "object") {
+              if (p.fecha && p.checks) historial[p.fecha] = p;
+              else Object.assign(historial, p);
+            }
+          } catch {}
+        });
+        if (Object.keys(historial).length > 0) localStorage.setItem(STORAGE_KEY, JSON.stringify(historial));
+      }
+      return historial;
+    }
+
+    let historial = migrarSiEsNecesario();
+    let fechaActiva = hoyISO();
+    if (!historial[fechaActiva]) { historial[fechaActiva] = crearRegistroVacio(fechaActiva); guardarHistorial(); }
+
+    function guardarHistorial() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(historial));
+      const aviso = document.getElementById("estadoGuardado");
+      if (aviso) aviso.textContent = `Guardado en navegador (${new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })})`;
+    }
+
+    function obtenerRegistroActual() {
+      if (!historial[fechaActiva]) historial[fechaActiva] = crearRegistroVacio(fechaActiva);
+      const reg = historial[fechaActiva];
+      reg.checks = reg.checks || {};
+      SECCIONES.forEach((sec) => sec.items.forEach((it) => { if (!reg.checks[it.id]) reg.checks[it.id] = { mat: "NA", vesp: "NA", nota: "" }; }));
+      reg.incidencias = Array.isArray(reg.incidencias) ? reg.incidencias : [];
+      return reg;
+    }
+
+    function calcularPorcentaje(turno) {
+      const reg = obtenerRegistroActual();
+      let aplicables = 0, cumple = 0;
+      SECCIONES.forEach((sec) => sec.items.forEach((it) => {
+        const val = reg.checks[it.id]?.[turno] || "NA";
+        if (val !== "NA") { aplicables += 1; if (val === "OK") cumple += 1; }
+      }));
+      return { pct: aplicables > 0 ? Math.round((cumple / aplicables) * 100) : 0, cumple, aplicables };
+    }
+
+    const simbolo = (e) => (e === "OK" ? "✓" : e === "FAIL" ? "✱" : "—");
+
+    function generarMarkdown() {
+      const reg = obtenerRegistroActual();
+      const mat = calcularPorcentaje("mat");
+      const vesp = calcularPorcentaje("vesp");
+      let md = `# Bitácora Diaria PCM (${reg.fecha})\n\n*PCM · BITÁCORA DIARIA DE CONTROL Y CALIDAD (REG-OP-01)*  \nFecha: ${reg.fecha}  \nResp. Matutino: ${reg.respMat || "No registrado"}  \nResp. Vespertino: ${reg.respVesp || "No registrado"}  \nCumplimiento: Matutino ${mat.pct}% | Vespertino ${vesp.pct}%  \n\n*I. VERIFICACIÓN OPERATIVA (MAT / VESP)*  \n\n`;
+      SECCIONES.forEach((sec) => {
+        md += `_${sec.titulo}_  \n`;
+        sec.items.forEach((it) => {
+          const c = reg.checks[it.id] || { mat: "NA", vesp: "NA", nota: "" };
+          const nota = c.nota && c.nota.trim() ? ` (${c.nota.trim()})` : "";
+          md += `[${simbolo(c.mat)} | ${simbolo(c.vesp)}] ${it.texto}${nota}  \n`;
+        });
+        md += `  \n`;
+      });
+      md += `*II. INCIDENCIAS, PEDIDOS Y MEJORA CONTINUA (${reg.incidencias.length})*  \n`;
+      if (reg.incidencias.length === 0) md += `Sin incidencias registradas.  \n`;
+      else reg.incidencias.forEach((inc, idx) => {
+        md += `${idx + 1}. [${inc.turno || "General"} - ${inc.estatus || "En proceso"}] ${inc.tipo || "Incidencia"}: ${inc.descripcion || ""} | Causa: ${inc.causa || "Por definir"} | Acción: ${inc.accion || "Seguimiento en turno"} (Resp: ${inc.responsable || "Sin asignar"})  \n`;
+      });
+      return md;
+    }
+
+    function renderizarTodo() {
+      const reg = obtenerRegistroActual();
+      document.getElementById("fechaBitacora").value = reg.fecha;
+      document.getElementById("respMat").value = reg.respMat || "";
+      document.getElementById("respVesp").value = reg.respVesp || "";
+
+      const fechas = Object.keys(historial).sort().reverse();
+      document.getElementById("historialSelect").innerHTML = `<option value="">Fechas guardadas (${fechas.length})</option>` + fechas.map((f) => `<option value="${f}" ${f === fechaActiva ? "selected" : ""}>${f}</option>`).join("");
+
+      const mat = calcularPorcentaje("mat"), vesp = calcularPorcentaje("vesp");
+      document.getElementById("kpiMat").textContent = `${mat.pct}%`;
+      document.getElementById("kpiMatDetalle").textContent = `${mat.cumple} de ${mat.aplicables} aplicables`;
+      document.getElementById("kpiVesp").textContent = `${vesp.pct}%`;
+      document.getElementById("kpiVespDetalle").textContent = `${vesp.cumple} de ${vesp.aplicables} aplicables`;
+      document.getElementById("kpiIncidencias").textContent = String(reg.incidencias.length);
+
+      const contChk = document.getElementById("contenedorChecklist");
+      contChk.innerHTML = "";
+      SECCIONES.forEach((sec) => {
+        const bloque = document.createElement("div");
+        bloque.className = "space-y-3";
+        bloque.innerHTML = `<h3 class="text-sm font-bold uppercase tracking-wide text-sky-900 bg-sky-50 px-3 py-2 rounded-xl">${sec.titulo}</h3>`;
+        sec.items.forEach((it) => {
+          const c = reg.checks[it.id];
+          const fila = document.createElement("div");
+          fila.className = "border border-slate-200 rounded-xl p-3.5 space-y-2.5";
+          const btns = (turno, lbl) => `<div class="flex items-center gap-1.5"><span class="text-xs font-semibold text-slate-600 w-9">${lbl}:</span>` + [
+            { code: "OK", sym: "✓", cls: "bg-emerald-600 text-white" },
+            { code: "FAIL", sym: "✱", cls: "bg-rose-600 text-white" },
+            { code: "NA", sym: "—", cls: "bg-slate-700 text-white" }
+          ].map((o) => `<button type="button" data-item="${it.id}" data-turno="${turno}" data-val="${o.code}" class="btn-estado px-2.5 py-1 rounded-lg text-xs font-bold border ${c[turno] === o.code ? o.cls + " border-transparent" : "bg-white text-slate-600 border-slate-300"}">${o.sym}</button>`).join("") + `</div>`;
+          fila.innerHTML = `<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5"><p class="text-sm font-medium text-slate-800">${it.texto}</p><div class="flex flex-wrap items-center gap-4">${btns("mat", "MAT")}${btns("vesp", "VESP")}</div></div><input type="text" data-nota="${it.id}" value="${(c.nota || "").replace(/"/g, "&quot;")}" placeholder="Observación o detalle (opcional)..." class="input-nota w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-700" />`;
+          bloque.appendChild(fila);
+        });
+        contChk.appendChild(bloque);
+      });
+
+      const contInc = document.getElementById("contenedorIncidencias");
+      contInc.innerHTML = reg.incidencias.length === 0
+        ? `<p class="text-sm text-slate-500 italic">No hay incidencias registradas para esta fecha.</p>`
+        : reg.incidencias.map((inc, idx) => `
+          <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/60 space-y-3">
+            <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase text-sky-900">Incidencia #${idx + 1}</span><button type="button" data-del-inc="${idx}" class="btn-del-inc text-xs font-semibold text-rose-600">Eliminar</button></div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <select data-inc-idx="${idx}" data-campo="turno" class="inc-campo rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"><option value="Matutino" ${inc.turno === "Matutino" ? "selected" : ""}>Matutino</option><option value="Vespertino" ${inc.turno === "Vespertino" ? "selected" : ""}>Vespertino</option><option value="General" ${inc.turno === "General" ? "selected" : ""}>General</option></select>
+              <select data-inc-idx="${idx}" data-campo="estatus" class="inc-campo rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"><option value="En proceso" ${inc.estatus === "En proceso" ? "selected" : ""}>En proceso</option><option value="Resuelto" ${inc.estatus === "Resuelto" ? "selected" : ""}>Resuelto</option><option value="Pendiente" ${inc.estatus === "Pendiente" ? "selected" : ""}>Pendiente</option></select>
+              <input type="text" data-inc-idx="${idx}" data-campo="tipo" value="${(inc.tipo || "").replace(/"/g, "&quot;")}" placeholder="Tipo (ej. Faltante insumo)" class="inc-campo rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs" />
+            </div>
+            <input type="text" data-inc-idx="${idx}" data-campo="descripcion" value="${(inc.descripcion || "").replace(/"/g, "&quot;")}" placeholder="Descripción de la incidencia o pedido" class="inc-campo w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs" />
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <input type="text" data-inc-idx="${idx}" data-campo="causa" value="${(inc.causa || "").replace(/"/g, "&quot;")}" placeholder="Causa raíz" class="inc-campo rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs" />
+              <input type="text" data-inc-idx="${idx}" data-campo="accion" value="${(inc.accion || "").replace(/"/g, "&quot;")}" placeholder="Acción correctiva" class="inc-campo rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs" />
+              <input type="text" data-inc-idx="${idx}" data-campo="responsable" value="${(inc.responsable || "").replace(/"/g, "&quot;")}" placeholder="Responsable" class="inc-campo rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs" />
+            </div>
+          </div>`).join("");
+
+      document.getElementById("salidaMarkdown").textContent = generarMarkdown();
+
+      document.querySelectorAll(".btn-estado").forEach((b) => b.addEventListener("click", () => {
+        obtenerRegistroActual().checks[b.dataset.item][b.dataset.turno] = b.dataset.val;
+        guardarHistorial(); renderizarTodo();
+      }));
+      document.querySelectorAll(".input-nota").forEach((i) => i.addEventListener("input", () => {
+        obtenerRegistroActual().checks[i.dataset.nota].nota = i.value;
+        guardarHistorial(); document.getElementById("salidaMarkdown").textContent = generarMarkdown();
+      }));
+      document.querySelectorAll(".inc-campo").forEach((el) => el.addEventListener("input", () => {
+        const inc = obtenerRegistroActual().incidencias[Number(el.dataset.incIdx)];
+        if (inc) { inc[el.dataset.campo] = el.value; guardarHistorial(); document.getElementById("salidaMarkdown").textContent = generarMarkdown(); }
+      }));
+      document.querySelectorAll(".btn-del-inc").forEach((b) => b.addEventListener("click", () => {
+        obtenerRegistroActual().incidencias.splice(Number(b.dataset.delInc), 1);
+        guardarHistorial(); renderizarTodo();
+      }));
+    }
+
+    document.getElementById("fechaBitacora").addEventListener("change", (e) => {
+      if (!e.target.value) return;
+      fechaActiva = e.target.value;
+      if (!historial[fechaActiva]) { historial[fechaActiva] = crearRegistroVacio(fechaActiva); guardarHistorial(); }
+      renderizarTodo();
+    });
+    document.getElementById("historialSelect").addEventListener("change", (e) => { if (e.target.value) { fechaActiva = e.target.value; renderizarTodo(); } });
+    document.getElementById("respMat").addEventListener("input", (e) => { obtenerRegistroActual().respMat = e.target.value; guardarHistorial(); document.getElementById("salidaMarkdown").textContent = generarMarkdown(); });
+    document.getElementById("respVesp").addEventListener("input", (e) => { obtenerRegistroActual().respVesp = e.target.value; guardarHistorial(); document.getElementById("salidaMarkdown").textContent = generarMarkdown(); });
+    document.getElementById("btnNuevoDia").addEventListener("click", () => { fechaActiva = hoyISO(); historial[fechaActiva] = crearRegistroVacio(fechaActiva); guardarHistorial(); renderizarTodo(); });
+    document.getElementById("btnAgregarIncidencia").addEventListener("click", () => {
+      obtenerRegistroActual().incidencias.push({ turno: "Matutino", estatus: "En proceso", tipo: "Incidencia operativa", descripcion: "", causa: "", accion: "Seguimiento en turno", responsable: "" });
+      guardarHistorial(); renderizarTodo();
+    });
+    document.getElementById("btnCopiarNotion").addEventListener("click", async () => {
+      const txt = generarMarkdown();
+      try { await navigator.clipboard.writeText(txt); } catch {
+        const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+      }
+      const av = document.getElementById("copiadoAviso"); av.classList.remove("hidden"); setTimeout(() => av.classList.add("hidden"), 2500);
+    });
+    document.getElementById("btnExportarJson").addEventListener("click", () => {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(historial, null, 2)], { type: "application/json" }));
+      const a = document.createElement("a"); a.href = url; a.download = `bitacora_pcm_respaldo_${hoyISO()}.json`; a.click(); URL.revokeObjectURL(url);
+    });
+
+    renderizarTodo();
+  </script>
+</body>
+</html>
+
+  
+    
